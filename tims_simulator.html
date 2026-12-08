@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>TIMS ドア情報シミュレーター（ワンマン・放送機能付）</title>
+<style>
+  :root {
+    --bg-dark: #060913;
+    --panel-navy: #0e1a38;
+    --btn-blue: #1a4798;
+    --btn-blue-border: #4a7bd8;
+    --btn-close: #ead4e0;
+    --btn-open: #38b838;
+    --btn-reopen: #f2b718;
+    --text-white: #f0f4ff;
+    --text-cyan: #5ce1e6;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background-color: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    color: var(--text-white);
+    overflow: hidden;
+  }
+
+  /* TIMS ディスプレイ本体 */
+  .tims-screen {
+    width: 100vw;
+    max-width: 1024px;
+    aspect-ratio: 16 / 10;
+    background: linear-gradient(180deg, #070c1a 0%, #0b142c 100%);
+    border: 3px solid #2a354d;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 12px;
+    position: relative;
+  }
+
+  /* 1. 最上部ヘッダー */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    height: 12%;
+    border-bottom: 1px solid #26385e;
+    padding-bottom: 4px;
+  }
+
+  .btn-unkou {
+    background: linear-gradient(180deg, #3366bb 0%, #1d428a 100%);
+    border: 2px solid #7aa3e5;
+    border-radius: 4px;
+    color: #fff;
+    padding: 4px 14px;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.2;
+    cursor: pointer;
+    margin-left: 22%;
+  }
+
+  .status-center {
+    text-align: right;
+    font-family: "Consolas", "Courier New", monospace;
+  }
+  .clock {
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  .speed-dist {
+    font-size: 14px;
+    color: #cdd8f0;
+  }
+
+  /* 放送中・状態テロップ */
+  .announce-banner {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    background: #144d22;
+    border: 1px solid #5ce67e;
+    color: #c8ffd4;
+    padding: 4px 12px;
+    font-size: 13px;
+    border-radius: 3px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 20;
+    max-width: 45%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .announce-banner.active {
+    opacity: 1;
+  }
+
+  /* 2. サブヘッダー */
+  .sub-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 11%;
+    padding: 0 8px;
+  }
+  .screen-id {
+    font-size: 14px;
+    color: #9bb0d9;
+    width: 10%;
+  }
+  .screen-title {
+    font-size: 24px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    width: 35%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mode-badge {
+    font-size: 13px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: #d97706;
+    color: #fff;
+    letter-spacing: 0;
+    display: none;
+  }
+  .mode-badge.visible {
+    display: inline-block;
+  }
+
+  .train-info {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    width: 55%;
+    font-size: 15px;
+  }
+  .train-num {
+    color: var(--text-cyan);
+    font-size: 22px;
+    font-weight: bold;
+    font-family: monospace;
+  }
+  .station-box {
+    font-size: 14px;
+    line-height: 1.3;
+    border-left: 2px solid #395285;
+    padding-left: 12px;
+  }
+
+  /* 3. 中央エリア（編成図） */
+  .formation-area {
+    display: flex;
+    align-items: center;
+    height: 32%;
+    padding: 4px 0;
+  }
+
+  .side-labels-left {
+    width: 48%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-right: 18px;
+    font-size: 15px;
+    font-weight: bold;
+  }
+
+  .formation-wrapper {
+    width: 52%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    align-items: center;
+    color: #d8e2f8;
+    flex-wrap: wrap;
+  }
+  .legend-box {
+    display: inline-block;
+    width: 10px;
+    height: 13px;
+    border: 1px solid #fff;
+    vertical-align: middle;
+    margin-right: 3px;
+  }
+  .legend-box.open { background: #fff; }
+  .legend-box.semi { background: #74e868; border-color: #74e868; }
+  .legend-box.cut { background: #e63946; border-color: #e63946; }
+
+  .train-diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .door-row {
+    display: flex;
+    gap: 6px;
+    padding-left: 14px;
+  }
+  .car-doors {
+    display: flex;
+    gap: 3px;
+    background: #142244;
+    padding: 3px 4px;
+    border: 1px solid #48639c;
+  }
+  .door-lamp {
+    width: 7px;
+    height: 16px;
+    border: 1px solid #b8c7e8;
+    background: transparent;
+    transition: background-color 0.15s;
+    cursor: pointer;
+  }
+  .door-lamp.is-open {
+    background: #ffffff;
+    box-shadow: 0 0 6px #ffffff;
+  }
+  .door-lamp.is-semi {
+    background: #74e868;
+    border-color: #74e868;
+  }
+  .door-lamp.is-cut {
+    background: #e63946;
+    border-color: #ff7582;
+  }
+
+  .car-bodies {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cab-nose-left {
+    width: 0;
+    height: 0;
+    border-top: 11px solid transparent;
+    border-bottom: 11px solid transparent;
+    border-right: 12px solid #8ea4d2;
+  }
+  .cab-nose-right {
+    width: 0;
+    height: 0;
+    border-top: 11px solid transparent;
+    border-bottom: 11px solid transparent;
+    border-left: 12px solid #8ea4d2;
+  }
+  .car-body {
+    width: 47px;
+    height: 22px;
+    border: 1px solid #9db2de;
+    background: #16264d;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 14px;
+    font-weight: bold;
+    position: relative;
+  }
+  .car-body::after {
+    content: "oo   oo";
+    position: absolute;
+    bottom: -9px;
+    font-size: 8px;
+    letter-spacing: -1px;
+    color: #7c92c4;
+  }
+
+  /* 4. メイン操作パネル */
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 3.6fr 2.6fr 1.6fr;
+    gap: 10px;
+    height: 36%;
+    margin-top: 6px;
+  }
+
+  .door-btn-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: opacity 0.2s, filter 0.2s;
+  }
+  .door-btn-group.inactive {
+    opacity: 0.35;
+    filter: grayscale(40%);
+    cursor: pointer;
+  }
+
+  .tims-btn {
+    flex: 1;
+    border-radius: 4px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 2px 3px rgba(0,0,0,0.6);
+    transition: transform 0.05s, filter 0.1s;
+  }
+  .tims-btn:active {
+    transform: translateY(2px);
+    filter: brightness(0.85);
+  }
+
+  .btn-close {
+    background: var(--btn-close);
+    color: #111;
+    border: 2px solid #fff;
+    font-size: 28px;
+  }
+  .btn-open {
+    background: var(--btn-open);
+    color: #091c09;
+    border: 2px solid #85e885;
+    font-size: 28px;
+  }
+  .btn-reopen {
+    background: var(--btn-reopen);
+    color: #1c1300;
+    border: 2px solid #ffe07d;
+    font-size: 28px;
+  }
+  .door-btn-group.inactive .tims-btn {
+    font-size: 20px;
+  }
+
+  .center-btn-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .announce-row {
+    display: flex;
+    gap: 6px;
+    height: 36%;
+  }
+  .btn-navy {
+    background: linear-gradient(180deg, #2554a8 0%, #163775 100%);
+    border: 2px solid #638fe0;
+    color: #fff;
+    font-size: 16px;
+  }
+  .btn-setting {
+    height: 64%;
+    font-size: 32px;
+    letter-spacing: 6px;
+  }
+
+  /* 5. 下部タブ */
+  .bottom-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    height: 9%;
+    padding-top: 4px;
+    border-top: 1px solid #26385e;
+  }
+  .tab-btn {
+    background: linear-gradient(180deg, #1d3c78 0%, #10244d 100%);
+    border: 1px solid #4c72bd;
+    border-radius: 3px 3px 0 0;
+    color: #d8e4ff;
+    padding: 2px 14px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    min-width: 72px;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .tab-btn.active {
+    background: linear-gradient(180deg, #3b72d9 0%, #234b9c 100%);
+    border-color: #9ec0ff;
+    color: #fff;
+    font-weight: bold;
+  }
+
+  /* =========================================
+     設定モーダル（TIMS サブ画面風）
+  ========================================= */
+  .settings-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 8, 20, 0.94);
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 18px;
+  }
+  .settings-overlay.open {
+    display: flex;
+  }
+
+  .settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #355494;
+    padding-bottom: 8px;
+  }
+  .settings-header h2 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: #fff;
+  }
+
+  .settings-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    flex: 1;
+    padding: 12px 0;
+  }
+
+  .setting-card {
+    background: #0d1833;
+    border: 1px solid #36528a;
+    border-radius: 4px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .setting-card-title {
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--text-cyan);
+    border-bottom: 1px solid #253b66;
+    padding-bottom: 4px;
+  }
+
+  .option-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .opt-btn {
+    background: #172a54;
+    border: 2px solid #4568ad;
+    color: #dce7ff;
+    padding: 10px 6px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .opt-btn.selected {
+    background: #d97706;
+    border-color: #fcd34d;
+    color: #fff;
+  }
+  .opt-btn.selected-green {
+    background: #1e7e34;
+    border-color: #6ee787;
+    color: #fff;
+  }
+  .opt-btn.selected-red {
+    background: #b91c1c;
+    border-color: #fca5a5;
+    color: #fff;
+  }
+
+  .car-cut-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .settings-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #355494;
+    padding-top: 10px;
+  }
+  .btn-back {
+    background: linear-gradient(180deg, #3366bb 0%, #1d428a 100%);
+    border: 2px solid #8ab4f8;
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 8px 28px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="tims-screen">
+  <!-- 音声・放送テロップ -->
+  <div id="announceBanner" class="announce-banner">♪ 放送中</div>
+
+  <!-- 上部バー -->
+  <div class="top-bar">
+    <div class="btn-unkou" onclick="speak('運行情報画面は現在シミュレーション対象外です')">運行<br>情報</div>
+    <div class="status-center">
+      <div class="clock" id="clock">00:23:14</div>
+      <div class="speed-dist">0km/h &nbsp; 13.4km</div>
+    </div>
+  </div>
+
+  <!-- サブヘッダー -->
+  <div class="sub-header">
+    <div class="screen-id">022AA</div>
+    <div class="screen-title">
+      ドア情報
+      <span id="semiBadge" class="mode-badge">半自動</span>
+    </div>
+    <div class="train-info">
+      <div>列車番号 <span class="train-num">1324E</span></div>
+      <div class="station-box">
+        新習志野<br>
+        海浜幕張
+      </div>
+    </div>
+  </div>
+
+  <!-- 編成ドア状態モニター -->
+  <div class="formation-area">
+    <div class="side-labels-left">
+      <div id="labelTopSide">【333側】</div>
+      <div id="labelBottomSide">【332側】</div>
+    </div>
+
+    <div class="formation-wrapper">
+      <div class="legend">
+        <span><i class="legend-box"></i>:閉</span>
+        <span><i class="legend-box open"></i>:開</span>
+        <span><i class="legend-box semi"></i>:半自動</span>
+        <span><i class="legend-box cut"></i>:締切/故障</span>
+      </div>
+
+      <div class="train-diagram">
+        <!-- 上側ドア（333側） -->
+        <div class="door-row" id="doors-333"></div>
+
+        <!-- 車体（8号車〜1号車） -->
+        <div class="car-bodies" id="carBodies">
+          <div class="cab-nose-left"></div>
+        </div>
+
+        <!-- 下側ドア（332側） -->
+        <div class="door-row" id="doors-332"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- メイン操作ボタン -->
+  <div class="controls-grid">
+    <!-- 左側（現在選択中の操作側） -->
+    <div class="door-btn-group" id="leftControls">
+      <div class="tims-btn btn-close" onclick="operateDoors('close')">閉</div>
+      <div class="tims-btn btn-open" onclick="operateDoors('open')">開</div>
+      <div class="tims-btn btn-reopen" onclick="operateDoors('reopen')">再開閉</div>
+    </div>
+
+    <!-- 中央（乗降案内・設定） -->
+    <div class="center-btn-group">
+      <div class="announce-row">
+        <div class="tims-btn btn-navy" style="flex:1" onclick="triggerBoardingAnnounce(false)">乗降案内</div>
+        <div class="tims-btn btn-navy" style="flex:1" onclick="triggerBoardingAnnounce(true)">乗降案内<br>(短)</div>
+      </div>
+      <div class="tims-btn btn-navy btn-setting" onclick="openSettings()">設 定</div>
+    </div>
+
+    <!-- 右側（非操作側：タップで操作側を切り替え） -->
+    <div class="door-btn-group inactive" id="rightControls" onclick="switchActiveSide()" title="クリックで操作側（333側/332側）を切替">
+      <div class="tims-btn btn-close">閉</div>
+      <div class="tims-btn btn-open">開</div>
+      <div class="tims-btn btn-reopen">再開閉</div>
+    </div>
+  </div>
+
+  <!-- 下部タブメニュー -->
+  <div class="bottom-tabs">
+    <div class="tab-btn">運転<br>状態</div>
+    <div class="tab-btn active">ドア</div>
+    <div class="tab-btn">車掌<br>メニュー</div>
+    <div class="tab-btn">お知<br>らせ</div>
+  </div>
+
+  <!-- =========================================
+       設定メニュー画面（オーバーレイ）
+  ========================================= -->
+  <div id="settingsModal" class="settings-overlay">
+    <div class="settings-header">
+      <h2>022AB &nbsp; ドア・ワンマン放送設定</h2>
+      <div style="font-size:14px; color:#9bb0d9;">※変更時・操作時に合成音声が再生されます</div>
+    </div>
+
+    <div class="settings-body">
+      <!-- 左カラム：乗降促進＆半自動設定 -->
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="setting-card">
+          <div class="setting-card-title">1. 乗降促進メロディ選択</div>
+          <div class="option-grid" id="melodyOptions">
+            <button class="opt-btn selected" data-melody="jr_a" onclick="selectMelody('jr_a', this)">メロディA (標準)</button>
+            <button class="opt-btn" data-melody="jr_b" onclick="selectMelody('jr_b', this)">メロディB (高音)</button>
+            <button class="opt-btn" data-melody="chime" onclick="selectMelody('chime', this)">電子チャイム</button>
+            <button class="opt-btn" data-melody="voice_only" onclick="selectMelody('voice_only', this)">音声のみ (メロディ無)</button>
+          </div>
+        </div>
+
+        <div class="setting-card" style="flex:1;">
+          <div class="setting-card-title">2. ドア開閉モード（半自動扱い）</div>
+          <div class="option-grid">
+            <button id="btnAutoMode" class="opt-btn selected-green" onclick="setSemiAuto(false)">自動扱い (一斉開閉)</button>
+            <button id="btnSemiMode" class="opt-btn" onclick="setSemiAuto(true)">半自動扱い (押ボタン)</button>
+          </div>
+          <div style="font-size:12px; color:#b8c7e8; line-height:1.4;">
+            ※半自動時、「開」で緑ランプ（開扉準備）になり、編成図の各ドアをクリックすると個別開閉できます。
+          </div>
+        </div>
+      </div>
+
+      <!-- 右カラム：ドアカット（締切）設定 -->
+      <div class="setting-card">
+        <div class="setting-card-title">3. ドアカット（締切）設定</div>
+        <div style="font-size:13px; color:#cdd8f0;">号車単位 締切（赤表示の号車は開きません）</div>
+        <div class="car-cut-grid" id="carCutButtons">
+          <!-- JSで8〜1号車ボタンを生成 -->
+        </div>
+
+        <div style="font-size:13px; color:#cdd8f0; margin-top:6px;">ワンマン・ホーム長 特殊締切</div>
+        <div class="option-grid">
+          <button id="btnCutEnds" class="opt-btn" onclick="toggleEndDoorCut()">両先頭車 端ドア締切</button>
+          <button class="opt-btn" onclick="resetAllDoorCuts()">全締切 解除</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-footer">
+      <button class="opt-btn" style="padding:8px 16px;" onclick="testVoice()">🔊 音声テスト再生</button>
+      <button class="btn-back" onclick="closeSettings()">設定完了 / 戻る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- 状態管理 ---
+  let activeSide = '332';
+  let selectedMelody = 'jr_a';
+  let isSemiAuto = false;
+  let endDoorsCut = false;
+
+  // 各側32ドアの状態: 'closed' | 'semi' | 'open'
+  const doorState = {
+    '333': Array(32).fill('closed'),
+    '332': Array(32).fill('closed')
+  };
+
+  // ドアカット（締切）状態: true = 締切中
+  const doorCut = {
+    '333': Array(32).fill(false),
+    '332': Array(32).fill(false)
+  };
+  const carCutState = Array(9).fill(false); // 1〜8号車
+
+  // --- Web Speech API 合成音声 ---
+  function speak(text, onEndCallback = null) {
+    const banner = document.getElementById('announceBanner');
+    banner.textContent = `♪ ${text}`;
+    banner.classList.add('active');
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const uttr = new SpeechSynthesisUtterance(text);
+      uttr.lang = 'ja-JP';
+      uttr.rate = 1.02;
+      uttr.pitch = 1.05;
+
+      // 日本語音声があれば優先選択
+      const voices = window.speechSynthesis.getVoices();
+      const jaVoice = voices.find(v => v.lang.includes('ja'));
+      if (jaVoice) uttr.voice = jaVoice;
+
+      uttr.onend = () => {
+        setTimeout(() => banner.classList.remove('active'), 800);
+        if (onEndCallback) onEndCallback();
+      };
+      uttr.onerror = () => {
+        setTimeout(() => banner.classList.remove('active'), 1500);
+        if (onEndCallback) onEndCallback();
+      };
+
+      window.speechSynthesis.speak(uttr);
+    } else {
+      setTimeout(() => {
+        banner.classList.remove('active');
+        if (onEndCallback) onEndCallback();
+      }, 2500);
+    }
+  }
+
+  // 音声リストの事前読み込み
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.getVoices();
+  }
+
+  // --- Web Audio API 乗降促進メロディ生成 ---
+  function playMelodySequence(type, isShort, callback) {
+    if (type === 'voice_only') {
+      if (callback) callback();
+      return;
+    }
+
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      let notes = [];
+
+      if (type === 'jr_a') {
+        // 駅・車載乗降促進風アルペジオ（ド・ミ・ソ・ド）
+        notes = isShort
+          ? [523.25, 659.25, 783.99, 1046.50]
+          : [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 783.99, 1046.50];
+      } else if (type === 'jr_b') {
+        // 高音系メロディ（ファ・ラ・ド・ファ）
+        notes = isShort
+          ? [698.46, 880.00, 1046.50, 1396.91]
+          : [698.46, 880.00, 1046.50, 1396.91, 1046.50, 880.00, 1046.50, 1396.91];
+      } else {
+        // 電子チャイム（ピン・ポン）
+        notes = isShort ? [880, 659.25] : [880, 659.25, 880, 659.25];
+      }
+
+      const step = type === 'chime' ? 0.32 : 0.18;
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type === 'chime' ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + i * step);
+
+        gain.gain.setValueAtTime(0.12, ctx.currentTime + i * step);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (i + 1) * step);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * step);
+        osc.stop(ctx.currentTime + (i + 1) * step);
+      });
+
+      const totalMs = notes.length * step * 1000;
+      setTimeout(() => {
+        if (callback) callback();
+      }, totalMs);
+    } catch (e) {
+      if (callback) callback();
+    }
+  }
+
+  // --- 乗降案内ボタン押下 ---
+  function triggerBoardingAnnounce(isShort) {
+    const banner = document.getElementById('announceBanner');
+    banner.textContent = isShort ? '♪ 乗降促進(短) 鳴動中...' : '♪ 乗降促進 鳴動中...';
+    banner.classList.add('active');
+
+    playMelodySequence(selectedMelody, isShort, () => {
+      const msg = isShort
+        ? 'ドアが閉まります。ご注意ください。'
+        : 'まもなくドアが閉まります。駆け込み乗車はおやめください。';
+      speak(msg);
+    });
+  }
+
+  // --- ドア開閉操作 ---
+  function operateDoors(action) {
+    if (action === 'open') {
+      for (let i = 0; i < 32; i++) {
+        if (!doorCut[activeSide][i]) {
+          doorState[activeSide][i] = isSemiAuto ? 'semi' : 'open';
+        }
+      }
+      updateDoorLamps();
+
+      if (isSemiAuto) {
+        speak('ドアを開けるときは、ドア横の開けるボタンを押してください。');
+      } else if (hasAnyDoorCut(activeSide)) {
+        speak('一部のドアは締切となっております。開いているドアからご乗降ください。');
+      }
+    } else if (action === 'close') {
+      const wasOpen = doorState[activeSide].some(s => s === 'open' || s === 'semi');
+      doorState[activeSide].fill('closed');
+      updateDoorLamps();
+      if (wasOpen) {
+        speak('ドアが閉まります。おつかまりください。');
+      }
+    } else if (action === 'reopen') {
+      speak('ドアを再開閉いたします。ご注意ください。');
+      doorState[activeSide].fill('closed');
+      updateDoorLamps();
+      setTimeout(() => {
+        for (let i = 0; i < 32; i++) {
+          if (!doorCut[activeSide][i]) {
+            doorState[activeSide][i] = isSemiAuto ? 'semi' : 'open';
+          }
+        }
+        updateDoorLamps();
+      }, 1000);
+    }
+  }
+
+  // 個別ドアクリック（半自動モード時の手動開閉シミュレーション）
+  function toggleSingleDoor(side, idx) {
+    if (doorCut[side][idx]) {
+      speak('このドアは締切扱いです。');
+      return;
+    }
+    if (!isSemiAuto) return;
+
+    if (doorState[side][idx] === 'semi') {
+      doorState[side][idx] = 'open';
+      updateDoorLamps();
+    } else if (doorState[side][idx] === 'open') {
+      doorState[side][idx] = 'semi';
+      updateDoorLamps();
+    }
+  }
+
+  // ランプ表示更新
+  function updateDoorLamps() {
+    ['333', '332'].forEach(side => {
+      for (let idx = 0; idx < 32; idx++) {
+        const el = document.getElementById(`lamp-${side}-${idx}`);
+        el.className = 'door-lamp';
+        if (doorCut[side][idx]) {
+          el.classList.add('is-cut');
+        } else if (doorState[side][idx] === 'open') {
+          el.classList.add('is-open');
+        } else if (doorState[side][idx] === 'semi') {
+          el.classList.add('is-semi');
+        }
+      }
+    });
+  }
+
+  function hasAnyDoorCut(side) {
+    return doorCut[side].some(v => v === true);
+  }
+
+  // 操作側切替
+  function switchActiveSide() {
+    activeSide = activeSide === '332' ? '333' : '332';
+    const topLabel = document.getElementById('labelTopSide');
+    const bottomLabel = document.getElementById('labelBottomSide');
+    topLabel.style.color = activeSide === '333' ? '#ffffff' : '#7c92c4';
+    bottomLabel.style.color = activeSide === '332' ? '#ffffff' : '#7c92c4';
+  }
+
+  // --- 設定メニュー制御 ---
+  function openSettings() {
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+
+  function selectMelody(type, btnEl) {
+    selectedMelody = type;
+    document.querySelectorAll('#melodyOptions .opt-btn').forEach(b => b.classList.remove('selected'));
+    btnEl.classList.add('selected');
+    playMelodySequence(type, true, null);
+  }
+
+  function setSemiAuto(enable) {
+    isSemiAuto = enable;
+    document.getElementById('btnAutoMode').className = enable ? 'opt-btn' : 'opt-btn selected-green';
+    document.getElementById('btnSemiMode').className = enable ? 'opt-btn selected' : 'opt-btn';
+
+    const badge = document.getElementById('semiBadge');
+    if (enable) {
+      badge.classList.add('visible');
+      speak('ドア扱いを、半自動に設定しました。');
+    } else {
+      badge.classList.remove('visible');
+      speak('ドア扱いを、自動一斉開閉に設定しました。');
+    }
+  }
+
+  function toggleCarCut(carNum, btnEl) {
+    carCutState[carNum] = !carCutState[carNum];
+    btnEl.classList.toggle('selected-red', carCutState[carNum]);
+
+    const startIdx = (8 - carNum) * 4;
+    for (let d = 0; d < 4; d++) {
+      doorCut['333'][startIdx + d] = carCutState[carNum];
+      doorCut['332'][startIdx + d] = carCutState[carNum];
+      if (carCutState[carNum]) {
+        doorState['333'][startIdx + d] = 'closed';
+        doorState['332'][startIdx + d] = 'closed';
+      }
+    }
+    updateDoorLamps();
+
+    if (carCutState[carNum]) {
+      speak(`${carNum}号車のドアを締切に設定しました。この車両のドアは開きません。`);
+    } else {
+      speak(`${carNum}号車のドア締切を解除しました。`);
+    }
+  }
+
+  function toggleEndDoorCut() {
+    endDoorsCut = !endDoorsCut;
+    document.getElementById('btnCutEnds').classList.toggle('selected-red', endDoorsCut);
+
+    // 8号車先頭ドア(index 0)と1号車最後部ドア(index 31)を締切
+    ['333', '332'].forEach(side => {
+      doorCut[side][0] = endDoorsCut;
+      doorCut[side][31] = endDoorsCut;
+      if (endDoorsCut) {
+        doorState[side][0] = 'closed';
+        doorState[side][31] = 'closed';
+      }
+    });
+    updateDoorLamps();
+
+    if (endDoorsCut) {
+      speak('ホーム有効長不足のため、両先頭車の端ドアを締切に設定しました。');
+    } else {
+      speak('両先頭車の端ドア締切を解除しました。');
+    }
+  }
+
+  function resetAllDoorCuts() {
+    endDoorsCut = false;
+    document.getElementById('btnCutEnds').classList.remove('selected-red');
+    carCutState.fill(false);
+    document.querySelectorAll('#carCutButtons .opt-btn').forEach(b => b.classList.remove('selected-red'));
+    doorCut['333'].fill(false);
+    doorCut['332'].fill(false);
+    updateDoorLamps();
+    speak('すべてのドア締切設定を解除しました。');
+  }
+
+  function testVoice() {
+    speak('ご乗車ありがとうございます。ワンマン運転のため、降り口にご注意ください。');
+  }
+
+  // --- 初期化 ---
+  function init() {
+    const row333 = document.getElementById('doors-333');
+    const row332 = document.getElementById('doors-332');
+    const bodies = document.getElementById('carBodies');
+    const cutGrid = document.getElementById('carCutButtons');
+
+    for (let car = 8; car >= 1; car--) {
+      const body = document.createElement('div');
+      body.className = 'car-body';
+      body.textContent = car;
+      bodies.appendChild(body);
+
+      const carDoorsTop = document.createElement('div');
+      carDoorsTop.className = 'car-doors';
+      const carDoorsBottom = document.createElement('div');
+      carDoorsBottom.className = 'car-doors';
+
+      for (let d = 0; d < 4; d++) {
+        const idx = (8 - car) * 4 + d;
+
+        const lampTop = document.createElement('div');
+        lampTop.className = 'door-lamp';
+        lampTop.id = `lamp-333-${idx}`;
+        lampTop.onclick = () => toggleSingleDoor('333', idx);
+        carDoorsTop.appendChild(lampTop);
+
+        const lampBottom = document.createElement('div');
+        lampBottom.className = 'door-lamp';
+        lampBottom.id = `lamp-332-${idx}`;
+        lampBottom.onclick = () => toggleSingleDoor('332', idx);
+        carDoorsBottom.appendChild(lampBottom);
+      }
+
+      row333.appendChild(carDoorsTop);
+      row332.appendChild(carDoorsBottom);
+
+      // 設定画面の号車締切ボタン生成
+      const cutBtn = document.createElement('button');
+      cutBtn.className = 'opt-btn';
+      cutBtn.textContent = `${car}号車`;
+      cutBtn.onclick = () => toggleCarCut(car, cutBtn);
+      cutGrid.appendChild(cutBtn);
+    }
+
+    const noseRight = document.createElement('div');
+    noseRight.className = 'cab-nose-right';
+    bodies.appendChild(noseRight);
+
+    document.getElementById('labelTopSide').style.color = '#7c92c4';
+    document.getElementById('labelBottomSide').style.color = '#ffffff';
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    const s = String(now.getSeconds()).padStart(2, '0');
+    document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+  }
+
+  init();
+  setInterval(updateClock, 1000);
+  updateClock();
+</script>
+</body>
+</html>
