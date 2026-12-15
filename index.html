@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ワンマンTIMS ドア情報・放送制御</title>
+<style>
+  :root {
+    --bg-black: #03060a;
+    --panel-bg: #08101c;
+    --frame-cyan: #38bdf8;
+    --frame-blue: #2563eb;
+    --text-white: #f8fafc;
+    --text-cyan: #7dd3fc;
+    --text-amber: #fbbf24;
+    --btn-close-bg: #f5d0fe;
+    --btn-close-border: #e879f9;
+    --btn-open-bg: #4ade80;
+    --btn-open-border: #22c55e;
+    --btn-reopen-bg: #facc15;
+    --btn-reopen-border: #eab308;
+    --btn-setting-bg: #1e3a8a;
+    --btn-setting-border: #60a5fa;
+    --btn-announce-bg: #1e293b;
+    --btn-announce-border: #64748b;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100dvh;
+    background-color: var(--bg-black);
+    color: var(--text-white);
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", "Noto Sans JP", sans-serif;
+    overflow: hidden;
+  }
+
+  .tims-screen {
+    width: 100%;
+    height: 100dvh;
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    border: 2px solid var(--frame-cyan);
+    background: var(--bg-black);
+    padding: 6px;
+    gap: 6px;
+  }
+
+  /* 上部ヘッダー領域 */
+  .top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    border: 1.5px solid var(--frame-cyan);
+    background: #060d18;
+    padding: 6px 12px;
+    min-height: 62px;
+    flex-shrink: 0;
+  }
+
+  .header-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .screen-title {
+    font-size: clamp(16px, 2.2vw, 24px);
+    font-weight: 700;
+    color: var(--text-cyan);
+    letter-spacing: 0.08em;
+  }
+
+  .psd-badge {
+    font-size: clamp(12px, 1.5vw, 16px);
+    font-weight: 700;
+    padding: 2px 10px;
+    border: 1.5px solid #38bdf8;
+    border-radius: 3px;
+    background: #0c2444;
+    color: #e0f2fe;
+    cursor: pointer;
+  }
+  .psd-badge.off {
+    border-color: #64748b;
+    background: #1e293b;
+    color: #94a3b8;
+  }
+
+  .status-banner {
+    font-size: clamp(12px, 1.5vw, 16px);
+    color: #a5f3fc;
+    min-height: 1.3em;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .dest-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    border-left: 1.5px solid #1e3a5f;
+    padding-left: 14px;
+  }
+
+  .dest-label {
+    font-size: 11px;
+    color: var(--text-cyan);
+  }
+
+  .dest-value {
+    font-size: clamp(20px, 2.8vw, 32px);
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.12em;
+    line-height: 1.1;
+  }
+
+  .clock-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-variant-numeric: tabular-nums;
+    border-left: 1.5px solid #1e3a5f;
+    padding-left: 14px;
+  }
+
+  .clock-now {
+    font-size: clamp(18px, 2.4vw, 26px);
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.15;
+  }
+
+  .clock-dep {
+    font-size: clamp(14px, 1.8vw, 20px);
+    font-weight: 700;
+    color: var(--text-amber);
+    line-height: 1.15;
+  }
+
+  /* 車両ドア表示エリア */
+  .train-monitor {
+    flex: 1.05;
+    min-height: 115px;
+    border: 1.5px solid var(--frame-cyan);
+    background: #040911;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 12px;
+  }
+
+  .legend-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(10px, 2vw, 24px);
+    font-size: clamp(11px, 1.4vw, 15px);
+    color: #cbd5e1;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .lamp-icon {
+    display: inline-block;
+    width: 11px;
+    height: 16px;
+    border: 1.5px solid #94a3b8;
+  }
+  .lamp-icon.open {
+    background: #facc15;
+    border-color: #fef08a;
+  }
+  .lamp-icon.fault {
+    border-color: #ef4444;
+    background: #7f1d1d;
+  }
+
+  .cars-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    margin: auto 0;
+  }
+
+  .side-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 960px;
+    gap: 8px;
+  }
+
+  .side-label {
+    font-size: clamp(12px, 1.6vw, 17px);
+    font-weight: 700;
+    color: var(--text-cyan);
+    width: 78px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .cars-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: clamp(4px, 1vw, 10px);
+    flex: 1;
+  }
+
+  /* 333側（上段ランプ） */
+  .top-lamp {
+    height: clamp(16px, 2.4vh, 24px);
+    border: 2px solid #64748b;
+    background: #0f172a;
+    border-radius: 2px;
+    transition: background-color 0.15s, box-shadow 0.15s;
+  }
+  .top-lamp.is-open {
+    background: #facc15;
+    border-color: #fef08a;
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.7);
+  }
+
+  /* 車両ボディ（8号車〜1号車） */
+  .car-body {
+    height: clamp(24px, 3.4vh, 34px);
+    border: 2px solid #94a3b8;
+    background: #0b1322;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(13px, 1.8vw, 19px);
+    font-weight: 700;
+    color: #f8fafc;
+    position: relative;
+  }
+  .car-body.lead-left {
+    border-top-left-radius: 10px;
+  }
+  .car-body.lead-right {
+    border-top-right-radius: 10px;
+  }
+
+  /* 332側（下段ドア枠表示） */
+  .bottom-lamp {
+    height: clamp(18px, 2.6vh, 26px);
+    border: 2px solid #64748b;
+    background: repeating-linear-gradient(
+      90deg,
+      #1e293b 0px,
+      #1e293b 4px,
+      #090e17 4px,
+      #090e17 8px
+    );
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .bottom-lamp.is-open {
+    background: #facc15;
+    border-color: #fef08a;
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.7);
+  }
+
+  /* 中央・メイン操作パネル（左ドア・中央放送/設定・右ドア） */
+  .control-area {
+    flex: 1.45;
+    min-height: 170px;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr 1fr;
+    gap: 8px;
+  }
+
+  .door-col {
+    display: grid;
+    grid-template-rows: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .center-col {
+    display: grid;
+    grid-template-rows: 0.85fr 1.55fr;
+    gap: 6px;
+  }
+
+  .announce-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .tims-btn {
+    border-radius: 4px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+    transition: transform 0.06s, filter 0.1s;
+    position: relative;
+    padding: 4px;
+  }
+  .tims-btn:active {
+    transform: scale(0.985);
+  }
+
+  .btn-close {
+    background: var(--btn-close-bg);
+    border: 3px solid var(--btn-close-border);
+    color: #1e1b4b;
+    font-size: clamp(22px, 3vw, 34px);
+    letter-spacing: 0.2em;
+  }
+
+  .btn-open {
+    background: var(--btn-open-bg);
+    border: 3px solid var(--btn-open-border);
+    color: #052e16;
+    font-size: clamp(22px, 3vw, 34px);
+    letter-spacing: 0.2em;
+  }
+
+  .btn-reopen {
+    background: var(--btn-reopen-bg);
+    border: 3px solid var(--btn-reopen-border);
+    color: #1c1917;
+    font-size: clamp(20px, 2.7vw, 30px);
+    letter-spacing: 0.12em;
+  }
+
+  /* 選択中のボタン強調枠 */
+  .tims-btn.selected-op {
+    outline: 4px solid #ffffff;
+    outline-offset: -5px;
+    box-shadow: 0 0 16px rgba(255, 255, 255, 0.9);
+  }
+
+  .btn-announce {
+    background: var(--btn-announce-bg);
+    border: 2.5px solid var(--btn-announce-border);
+    color: #f8fafc;
+    font-size: clamp(14px, 1.9vw, 21px);
+  }
+  .btn-announce.active-melody {
+    background: #0284c7;
+    border-color: #7dd3fc;
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
+  }
+  .btn-announce.active-voice {
+    background: #b45309;
+    border-color: #fcd34d;
+    color: #ffffff;
+  }
+
+  .btn-setting {
+    background: var(--btn-setting-bg);
+    border: 3px solid var(--btn-setting-border);
+    color: #ffffff;
+    font-size: clamp(28px, 4vw, 46px);
+    letter-spacing: 0.35em;
+    padding-left: 0.35em;
+  }
+
+  @keyframes settingBlink {
+    0%, 100% {
+      background-color: #2563eb;
+      border-color: #ffffff;
+      box-shadow: 0 0 22px rgba(96, 165, 250, 0.95);
+    }
+    50% {
+      background-color: #0f172a;
+      border-color: #3b82f6;
+      box-shadow: none;
+    }
+  }
+
+  .btn-setting.blinking {
+    animation: settingBlink 0.65s infinite;
+  }
+
+  .pending-hint {
+    font-size: clamp(11px, 1.3vw, 14px);
+    letter-spacing: 0.04em;
+    padding-left: 0;
+    color: #fef08a;
+    margin-top: 2px;
+  }
+
+  /* 下部メニューバー */
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    height: clamp(44px, 6.5vh, 58px);
+    flex-shrink: 0;
+  }
+
+  .nav-item {
+    background: #0f172a;
+    border: 2px solid #475569;
+    border-radius: 3px;
+    color: #e2e8f0;
+    font-size: clamp(11px, 1.4vw, 15px);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+    cursor: pointer;
+    padding: 2px;
+  }
+  .nav-item.active {
+    background: #1d4ed8;
+    border-color: #93c5fd;
+    color: #ffffff;
+  }
+  .nav-item.oneman-tab {
+    background: #0c4a6e;
+    border-color: #38bdf8;
+    color: #e0f2fe;
+  }
+  .nav-item.oneman-tab.active {
+    background: #0284c7;
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+
+  /* ワンマン設定モーダル */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.86);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 12px;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    width: 100%;
+    max-width: 780px;
+    max-height: 92dvh;
+    overflow-y: auto;
+    background: #081224;
+    border: 2px solid var(--frame-cyan);
+    border-radius: 6px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.5px solid #1e3a5f;
+    padding-bottom: 8px;
+  }
+
+  .modal-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-cyan);
+  }
+
+  .close-modal-btn {
+    background: #1e293b;
+    border: 1.5px solid #64748b;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 6px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .setting-section {
+    background: #050b16;
+    border: 1px solid #1e3a5f;
+    border-radius: 4px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section-label {
+    font-size: 15px;
+    font-weight: 700;
+    color: #93c5fd;
+  }
+
+  .station-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 8px;
+  }
+
+  .station-btn {
+    background: #0f172a;
+    border: 1.5px solid #334155;
+    color: #f8fafc;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 8px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .station-btn.selected {
+    background: #1d4ed8;
+    border-color: #93c5fd;
+    color: #ffffff;
+  }
+
+  .custom-dest-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .text-input {
+    flex: 1;
+    background: #0f172a;
+    border: 1.5px solid #38bdf8;
+    color: #ffffff;
+    font-size: 16px;
+    padding: 8px 12px;
+    border-radius: 4px;
+  }
+
+  .toggle-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .psd-choice {
+    flex: 1;
+    padding: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 4px;
+    border: 2px solid #334155;
+    background: #0f172a;
+    color: #cbd5e1;
+    cursor: pointer;
+  }
+  .psd-choice.selected {
+    background: #0369a1;
+    border-color: #7dd3fc;
+    color: #ffffff;
+  }
+
+  .audio-file-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px dashed #1e293b;
+  }
+  .audio-file-row:last-child {
+    border-bottom: none;
+  }
+
+  .file-btn {
+    background: #1e3a8a;
+    border: 1px solid #60a5fa;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .test-btn {
+    background: #065f46;
+    border: 1px solid #34d399;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  /* 横画面・低画面高デバイス用のコンパクト調整 */
+  @media (max-height: 520px) {
+    .tims-screen {
+      padding: 4px;
+      gap: 4px;
+    }
+    .top-header {
+      min-height: 46px;
+      padding: 3px 10px;
+    }
+    .train-monitor {
+      min-height: 82px;
+      padding: 4px 10px;
+    }
+    .control-area {
+      min-height: 120px;
+      gap: 5px;
+    }
+    .door-col, .center-col, .announce-row {
+      gap: 4px;
+    }
+    .bottom-nav {
+      height: 36px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="tims-screen">
+  <!-- 上部ステータス・行先・時計 -->
+  <header class="top-header">
+    <div class="header-left">
+      <div class="title-row">
+        <span class="screen-title">ドア情報</span>
+        <button type="button" id="psdQuickBtn" class="psd-badge" title="クリックでホームドア有無を切替">ホームドア: 有</button>
+      </div>
+      <div id="statusText" class="status-banner">待機中 — 左右の「開」「閉」「再開閉」を選択後、「設 定」で確定します</div>
+    </div>
+
+    <div class="header-right">
+      <div class="dest-box">
+        <span class="dest-label">行先</span>
+        <span id="destDisplay" class="dest-value">海老名</span>
+      </div>
+      <div class="clock-box">
+        <span id="nowClock" class="clock-now">14:19:20</span>
+        <span id="depClock" class="clock-dep">14:24:10発</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 車両ドア状態モニタ -->
+  <section class="train-monitor">
+    <div class="legend-row">
+      <span class="legend-item"><span class="lamp-icon"></span>:閉</span>
+      <span class="legend-item"><span class="lamp-icon open"></span>:開</span>
+      <span class="legend-item"><span class="lamp-icon fault"></span>:故障</span>
+      <span class="legend-item">1〜8号車 ドア状態表示</span>
+    </div>
+
+    <div class="cars-wrapper">
+      <!-- 【333側】（左側操作に対応） -->
+      <div class="side-row">
+        <span class="side-label">【333側】</span>
+        <div class="cars-grid" id="topLamps">
+          <div class="top-lamp"></div><div class="top-lamp"></div><div class="top-lamp"></div><div class="top-lamp"></div>
+          <div class="top-lamp"></div><div class="top-lamp"></div><div class="top-lamp"></div><div class="top-lamp"></div>
+        </div>
+      </div>
+
+      <!-- 車両番号 -->
+      <div class="side-row">
+        <span class="side-label"></span>
+        <div class="cars-grid">
+          <div class="car-body lead-left">8</div>
+          <div class="car-body">7</div>
+          <div class="car-body">6</div>
+          <div class="car-body">5</div>
+          <div class="car-body">4</div>
+          <div class="car-body">3</div>
+          <div class="car-body">2</div>
+          <div class="car-body lead-right">1</div>
+        </div>
+      </div>
+
+      <!-- 【332側】（右側操作に対応） -->
+      <div class="side-row">
+        <span class="side-label">【332側】</span>
+        <div class="cars-grid" id="bottomLamps">
+          <div class="bottom-lamp"></div><div class="bottom-lamp"></div><div class="bottom-lamp"></div><div class="bottom-lamp"></div>
+          <div class="bottom-lamp"></div><div class="bottom-lamp"></div><div class="bottom-lamp"></div><div class="bottom-lamp"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- メイン操作パネル -->
+  <main class="control-area">
+    <!-- 左ドア操作列（【333側】） -->
+    <div class="door-col">
+      <button type="button" class="tims-btn btn-close" data-side="left" data-action="close">閉</button>
+      <button type="button" class="tims-btn btn-open" data-side="left" data-action="open">開</button>
+      <button type="button" class="tims-btn btn-reopen" data-side="left" data-action="reopen">再開閉</button>
+    </div>
+
+    <!-- 中央操作列（乗降案内・乗降促進(短)・設 定） -->
+    <div class="center-col">
+      <div class="announce-row">
+        <button type="button" id="btnGuide" class="tims-btn btn-announce">乗降案内</button>
+        <button type="button" id="btnShort" class="tims-btn btn-announce">乗降促進<br>(短)</button>
+      </div>
+      <button type="button" id="btnSetting" class="tims-btn btn-setting">
+        <span>設 定</span>
+        <span id="pendingHint" class="pending-hint"></span>
+      </button>
+    </div>
+
+    <!-- 右ドア操作列（【332側】） -->
+    <div class="door-col">
+      <button type="button" class="tims-btn btn-close" data-side="right" data-action="close">閉</button>
+      <button type="button" class="tims-btn btn-open" data-side="right" data-action="open">開</button>
+      <button type="button" class="tims-btn btn-reopen" data-side="right" data-action="reopen">再開閉</button>
+    </div>
+  </main>
+
+  <!-- 下部メニュー欄 -->
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item">運転<br>メニュー</button>
+    <button type="button" class="nav-item">運転<br>情報</button>
+    <button type="button" class="nav-item">応急</button>
+    <button type="button" class="nav-item">異常<br>扱い</button>
+    <button type="button" class="nav-item active">ドア<br>情報</button>
+    <button type="button" class="nav-item">車掌<br>メニュー</button>
+    <button type="button" class="nav-item">お知<br>らせ</button>
+    <button type="button" id="btnOnemanMenu" class="nav-item oneman-tab">ワンマン<br>設定</button>
+  </nav>
+</div>
+
+<!-- ワンマン設定モーダル -->
+<div id="onemanModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="modal-title">ワンマン設定（行先・ホームドア・音源）</span>
+      <button type="button" id="closeModalBtn" class="close-modal-btn">閉じる</button>
+    </div>
+
+    <!-- 行先選択 -->
+    <div class="setting-section">
+      <div class="section-label">1. 行先選択（プリセット10駅 / 自由入力）</div>
+      <div class="station-grid" id="stationGrid"></div>
+      <div class="custom-dest-row">
+        <input type="text" id="customDestInput" class="text-input" placeholder="任意の行先を入力..." value="海老名">
+      </div>
+    </div>
+
+    <!-- ホームドア有無 -->
+    <div class="setting-section">
+      <div class="section-label">2. ホームドア有無設定（有の場合、ドア開閉時にホームドア音声を連動再生）</div>
+      <div class="toggle-row">
+        <button type="button" id="psdOnBtn" class="psd-choice selected">ホームドア：有</button>
+        <button type="button" id="psdOffBtn" class="psd-choice">ホームドア：無</button>
+      </div>
+    </div>
+
+    <!-- 音声ファイル設定（HTMLと同階層のWAVファイルをデフォルト使用・任意差し替え可能） -->
+    <div class="setting-section">
+      <div class="section-label">3. 使用音声ファイル（同フォルダ内のWAVをデフォルト設定／個別変更も可）</div>
+
+      <div class="audio-file-row">
+        <span>ドア開：<strong id="name_doorOpen">door_open.wav (ドア開)</strong></span>
+        <div>
+          <button type="button" class="test-btn" onclick="testAudio('doorOpen')">試聴</button>
+          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('doorOpen', this)"></label>
+        </div>
+      </div>
+
+      <div class="audio-file-row">
+        <span>ドア閉：<strong id="name_doorClose">door_close.wav (ドア閉)</strong></span>
+        <div>
+          <button type="button" class="test-btn" onclick="testAudio('doorClose')">試聴</button>
+          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('doorClose', this)"></label>
+        </div>
+      </div>
+
+      <div class="audio-file-row">
+        <span>ホームドア開：<strong id="name_psdOpen">psd_open.wav (ホームドア開)</strong></span>
+        <div>
+          <button type="button" class="test-btn" onclick="testAudio('psdOpen')">試聴</button>
+          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('psdOpen', this)"></label>
+        </div>
+      </div>
+
+      <div class="audio-file-row">
+        <span>ホームドア閉：<strong id="name_psdClose">psd_close.wav (ホームドア閉)</strong></span>
+        <div>
+          <button type="button" class="test-btn" onclick="testAudio('psdClose')">試聴</button>
+          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('psdClose', this)"></label>
+        </div>
+      </div>
+
+      <div class="audio-file-row">
+        <span>乗降促進メロディ：<strong id="name_melody">melody.wav (デフォルト乗降促進)</strong></span>
+        <div>
+          <button type="button" class="test-btn" onclick="testAudio('melody')">試聴</button>
+          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('melody', this)"></label>
+        </div>
+      </div>
+
+      <div class="audio-file-row">
+        <span>乗降促進放送：<strong id="name_announce">announce.wav (乗降促進放送)</strong></span>
+        <div>
+          <button type="button" class="test-btn" onclick="testAudio('announce')">試聴</button>
+          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('announce', this)"></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 駅リスト（10駅）
+  const STATIONS = [
+    "代官", "鈴木家", "福田7丁目", "綾瀬", "下和田",
+    "大和", "南大和", "三ツ境", "海老名", "新横浜"
+  ];
+
+  // 音声ファイルパス定義（GitHub Pages等での文字化け/NFDズレ防止のため半角英数字ファイル名を使用）
+  const AUDIO_SOURCES = {
+    doorOpen: "door_open.wav",
+    doorClose: "door_close.wav",
+    psdOpen: "psd_open.wav",
+    psdClose: "psd_close.wav",
+    melody: "melody.wav",
+    announce: "announce.wav"
+  };
+
+  // 状態管理
+  let hasPSD = true;
+  let leftOpen = false;
+  let rightOpen = false;
+  let pendingOp = null; // { side: 'left'|'right', action: 'open'|'close'|'reopen' }
+  let isMelodyPlaying = false;
+
+  // Audioインスタンス管理
+  const audioPlayers = {};
+  Object.keys(AUDIO_SOURCES).forEach(key => {
+    const audio = new Audio(AUDIO_SOURCES[key]);
+    audio.preload = "auto";
+    if (key === "melody") {
+      audio.loop = true;
+    }
+    audioPlayers[key] = audio;
+  });
+
+  // DOM要素
+  const statusText = document.getElementById("statusText");
+  const destDisplay = document.getElementById("destDisplay");
+  const psdQuickBtn = document.getElementById("psdQuickBtn");
+  const btnGuide = document.getElementById("btnGuide");
+  const btnShort = document.getElementById("btnShort");
+  const btnSetting = document.getElementById("btnSetting");
+  const pendingHint = document.getElementById("pendingHint");
+  const topLamps = document.querySelectorAll("#topLamps .top-lamp");
+  const bottomLamps = document.querySelectorAll("#bottomLamps .bottom-lamp");
+  const doorButtons = document.querySelectorAll(".door-col .tims-btn");
+
+  // 時計更新
+  function updateClock() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    document.getElementById("nowClock").textContent =
+      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    const dep = new Date(now.getTime() + 4 * 60000 + 50000);
+    document.getElementById("depClock").textContent =
+      `${pad(dep.getHours())}:${pad(dep.getMinutes())}:10発`;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ランプ表示更新
+  function renderLamps() {
+    topLamps.forEach(el => el.classList.toggle("is-open", leftOpen));
+    bottomLamps.forEach(el => el.classList.toggle("is-open", rightOpen));
+  }
+
+  // 音声再生ユーティリティ（最初から再生）
+  function playSound(key) {
+    const player = audioPlayers[key];
+    if (!player) return Promise.resolve();
+    player.pause();
+    player.currentTime = 0;
+    return player.play().catch(err => {
+      console.warn("Audio play failed:", key, err);
+    });
+  }
+
+  function stopSound(key) {
+    const player = audioPlayers[key];
+    if (!player) return;
+    player.pause();
+    player.currentTime = 0;
+  }
+
+  // ホームドア＋車両ドアの連動再生（順番厳守：ホームドア開→ドア開 / ホームドア閉→ドア閉）
+  function triggerDoorAudio(type) {
+    if (type === "open") {
+      if (hasPSD) {
+        // ホームドア開を先に鳴らし、同時にドア開を鳴動（または順番厳守で順次開始）
+        playSound("psdOpen");
+        playSound("doorOpen");
+      } else {
+        playSound("doorOpen");
+      }
+    } else if (type === "close") {
+      if (hasPSD) {
+        playSound("psdClose");
+        playSound("doorClose");
+      } else {
+        playSound("doorClose");
+      }
+    }
+  }
+
+  // ドア操作ボタン（開・閉・再開閉）クリック時 -> 「設 定」を点滅させる
+  doorButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const side = btn.dataset.side;
+      const action = btn.dataset.action;
+
+      doorButtons.forEach(b => b.classList.remove("selected-op"));
+      btn.classList.add("selected-op");
+
+      pendingOp = { side, action };
+      btnSetting.classList.add("blinking");
+
+      const sideName = side === "left" ? "左（333側）" : "右（332側）";
+      const actName = action === "open" ? "開扉" : action === "close" ? "閉扉" : "再開閉";
+      pendingHint.textContent = `▶ ${sideName} ${actName} 確定待ち`;
+      statusText.textContent = `${sideName}「${actName}」選択中 — 中央の「設 定」を押して実行`;
+    });
+  });
+
+  // 「設 定」ボタンクリック時 -> 予約されたドア操作を実行
+  btnSetting.addEventListener("click", () => {
+    if (!pendingOp) {
+      statusText.textContent = "先に左右の「開」「閉」「再開閉」ボタンを押してください";
+      return;
+    }
+
+    const { side, action } = pendingOp;
+    const sideName = side === "left" ? "左（333側）" : "右（332側）";
+
+    // 点滅・選択解除
+    btnSetting.classList.remove("blinking");
+    pendingHint.textContent = "";
+    doorButtons.forEach(b => b.classList.remove("selected-op"));
+    pendingOp = null;
+
+    if (action === "open") {
+      if (side === "left") leftOpen = true;
+      else rightOpen = true;
+      renderLamps();
+      triggerDoorAudio("open");
+      statusText.textContent = `${sideName} ドア開扉（${hasPSD ? "ホームドア開＋ドア開" : "ドア開"}）`;
+    } else if (action === "close") {
+      if (side === "left") leftOpen = false;
+      else rightOpen = false;
+      renderLamps();
+      triggerDoorAudio("close");
+      statusText.textContent = `${sideName} ドア閉扉（${hasPSD ? "ホームドア閉＋ドア閉" : "ドア閉"}）`;
+    } else if (action === "reopen") {
+      // 再開閉：一度開扉してから3秒後に閉扉
+      if (side === "left") leftOpen = true;
+      else rightOpen = true;
+      renderLamps();
+      triggerDoorAudio("open");
+      statusText.textContent = `${sideName} 再開閉（開扉中...まもなく閉扉します）`;
+
+      setTimeout(() => {
+        if (side === "left") leftOpen = false;
+        else rightOpen = false;
+        renderLamps();
+        triggerDoorAudio("close");
+        statusText.textContent = `${sideName} 再開閉完了（閉扉）`;
+      }, 3200);
+    }
+  });
+
+  // 「乗降案内」ボタン（1回目：メロディ鳴動 / 2回目：メロディ停止＋乗降促進放送）
+  btnGuide.addEventListener("click", () => {
+    if (!isMelodyPlaying) {
+      stopSound("announce");
+      isMelodyPlaying = true;
+      btnGuide.classList.add("active-melody");
+      playSound("melody");
+      statusText.textContent = "乗降案内：発車メロディ鳴動中（もう一度押すと放送に切り替わります）";
+    } else {
+      isMelodyPlaying = false;
+      stopSound("melody");
+      btnGuide.classList.remove("active-melody");
+      btnGuide.classList.add("active-voice");
+      playSound("announce");
+      statusText.textContent = "乗降促進放送再生中：「扉が閉まります。駆け込み乗車はおやめください。」";
+      audioPlayers.announce.onended = () => {
+        btnGuide.classList.remove("active-voice");
+      };
+    }
+  });
+
+  // 「乗降促進(短)」ボタン（メロディなしで乗降促進放送のみ再生）
+  btnShort.addEventListener("click", () => {
+    if (isMelodyPlaying) {
+      isMelodyPlaying = false;
+      stopSound("melody");
+      btnGuide.classList.remove("active-melody");
+    }
+    btnShort.classList.add("active-voice");
+    playSound("announce");
+    statusText.textContent = "乗降促進（短）：「扉が閉まります。駆け込み乗車はおやめください。」";
+    audioPlayers.announce.onended = () => {
+      btnShort.classList.remove("active-voice");
+    };
+  });
+
+  // ホームドア有無の切替同期
+  function setPSD(enabled) {
+    hasPSD = enabled;
+    psdQuickBtn.textContent = hasPSD ? "ホームドア: 有" : "ホームドア: 無";
+    psdQuickBtn.classList.toggle("off", !hasPSD);
+    document.getElementById("psdOnBtn").classList.toggle("selected", hasPSD);
+    document.getElementById("psdOffBtn").classList.toggle("selected", !hasPSD);
+    statusText.textContent = `ホームドア設定を「${hasPSD ? "有" : "無"}」に変更しました`;
+  }
+
+  psdQuickBtn.addEventListener("click", () => setPSD(!hasPSD));
+  document.getElementById("psdOnBtn").addEventListener("click", () => setPSD(true));
+  document.getElementById("psdOffBtn").addEventListener("click", () => setPSD(false));
+
+  // 駅プリセットボタン生成
+  const stationGrid = document.getElementById("stationGrid");
+  const customDestInput = document.getElementById("customDestInput");
+
+  function setDestination(name) {
+    const val = name.trim() || "回送";
+    destDisplay.textContent = val;
+    customDestInput.value = val;
+    document.querySelectorAll(".station-btn").forEach(b => {
+      b.classList.toggle("selected", b.textContent === val);
+    });
+  }
+
+  STATIONS.forEach(st => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "station-btn" + (st === "海老名" ? " selected" : "");
+    btn.textContent = st;
+    btn.addEventListener("click", () => setDestination(st));
+    stationGrid.appendChild(btn);
+  });
+
+  customDestInput.addEventListener("input", e => {
+    setDestination(e.target.value);
+  });
+
+  // 音声試聴・個別差し替え
+  window.testAudio = function(key) {
+    playSound(key);
+  };
+
+  window.overrideAudio = function(key, inputEl) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    audioPlayers[key].src = url;
+    document.getElementById("name_" + key).textContent = file.name;
+  };
+
+  // ワンマン設定モーダル開閉
+  const onemanModal = document.getElementById("onemanModal");
+  document.getElementById("btnOnemanMenu").addEventListener("click", () => {
+    onemanModal.classList.add("open");
+  });
+  document.getElementById("closeModalBtn").addEventListener("click", () => {
+    onemanModal.classList.remove("open");
+  });
+  onemanModal.addEventListener("click", e => {
+    if (e.target === onemanModal) onemanModal.classList.remove("open");
+  });
+</script>
+</body>
+</html>
