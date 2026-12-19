@@ -648,6 +648,92 @@
       height: 36px;
     }
   }
+
+  .train-type-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(13px, 1.7vw, 18px);
+    font-weight: 800;
+    padding: 2px 10px;
+    border-radius: 3px;
+    letter-spacing: 0.08em;
+    border: 1.5px solid #94a3b8;
+    background: #1e293b;
+    color: #f8fafc;
+    min-width: 64px;
+  }
+  .train-type-badge.type-local { background: #1e293b; border-color: #cbd5e1; color: #f8fafc; }
+  .train-type-badge.type-rapid { background: #1d4ed8; border-color: #93c5fd; color: #ffffff; }
+  .train-type-badge.type-exp { background: #b91c1c; border-color: #fca5a5; color: #ffffff; }
+  .train-type-badge.type-ltd { background: #b45309; border-color: #fcd34d; color: #ffffff; }
+  .train-type-badge.type-commuter { background: #047857; border-color: #6ee7b7; color: #ffffff; }
+  .train-type-badge.type-other { background: #6d28d9; border-color: #c4b5fd; color: #ffffff; }
+
+  .type-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 8px;
+  }
+  .type-btn {
+    background: #0f172a;
+    border: 1.5px solid #334155;
+    color: #f8fafc;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 7px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .type-btn.selected {
+    background: #1d4ed8;
+    border-color: #93c5fd;
+    color: #ffffff;
+  }
+
+  .delay-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .delay-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .delay-item label {
+    font-size: 14px;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .delay-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .num-input {
+    width: 72px;
+    background: #020617;
+    border: 1.5px solid #38bdf8;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 4px 6px;
+    border-radius: 4px;
+    text-align: right;
+  }
+  .tims-btn.reopen-active {
+    background: #f59e0b;
+    border-color: #ffffff;
+    color: #1c1917;
+    box-shadow: 0 0 16px rgba(250, 204, 21, 0.9);
+  }
+
 </style>
 </head>
 <body>
@@ -665,8 +751,11 @@
 
     <div class="header-right">
       <div class="dest-box">
-        <span class="dest-label">行先</span>
-        <span id="destDisplay" class="dest-value">海老名</span>
+        <span class="dest-label">種別 / 行先</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="typeDisplay" class="train-type-badge type-local">各停</span>
+          <span id="destDisplay" class="dest-value">海老名</span>
+        </div>
       </div>
       <div class="clock-box">
         <span id="nowClock" class="clock-now">14:19:20</span>
@@ -788,15 +877,45 @@
       </div>
     </div>
 
+    <!-- 種別設定 -->
+    <div class="setting-section">
+      <div class="section-label">1-2. 種別選択（プリセット / 自由入力）</div>
+      <div class="type-btn-grid" id="typeGrid"></div>
+      <div class="custom-dest-row">
+        <input type="text" id="customTypeInput" class="text-input" placeholder="任意の種別を入力..." value="各停">
+      </div>
+    </div>
+
+    <!-- 遅延（ラグ）設定 -->
+    <div class="setting-section">
+      <div class="section-label">2-2. 遅延（ラグ）設定（操作してから動作・再生するまでの秒数）</div>
+      <div class="delay-grid">
+        <div class="delay-item">
+          <label for="delayDoorInput">ドア操作ラグ</label>
+          <div class="delay-input-wrap">
+            <input type="number" id="delayDoorInput" class="num-input" min="0" max="10" step="0.1" value="0">
+            <span>秒</span>
+          </div>
+        </div>
+        <div class="delay-item">
+          <label for="delayAnnounceInput">乗降促進ラグ</label>
+          <div class="delay-input-wrap">
+            <input type="number" id="delayAnnounceInput" class="num-input" min="0" max="10" step="0.1" value="0">
+            <span>秒</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 音声ファイル設定（HTMLと同階層のWAVファイルをデフォルト使用・任意差し替え可能） -->
     <div class="setting-section">
-      <div class="section-label">3. 使用音声ファイル（同フォルダ内のWAVをデフォルト設定／個別変更も可）</div>
+      <div class="section-label">3. 使用音声ファイル（MP3 / WAV / OGG / MP4 対応）</div>
 
       <div class="audio-file-row">
         <span>ドア開：<strong id="name_doorOpen">door_open.wav (ドア開)</strong></span>
         <div>
           <button type="button" class="test-btn" onclick="testAudio('doorOpen')">試聴</button>
-          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('doorOpen', this)"></label>
+          <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('doorOpen', this)"></label>
         </div>
       </div>
 
@@ -804,7 +923,7 @@
         <span>ドア閉：<strong id="name_doorClose">door_close.wav (ドア閉)</strong></span>
         <div>
           <button type="button" class="test-btn" onclick="testAudio('doorClose')">試聴</button>
-          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('doorClose', this)"></label>
+          <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('doorClose', this)"></label>
         </div>
       </div>
 
@@ -812,7 +931,7 @@
         <span>ホームドア開：<strong id="name_psdOpen">psd_open.wav (ホームドア開)</strong></span>
         <div>
           <button type="button" class="test-btn" onclick="testAudio('psdOpen')">試聴</button>
-          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('psdOpen', this)"></label>
+          <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('psdOpen', this)"></label>
         </div>
       </div>
 
@@ -820,7 +939,7 @@
         <span>ホームドア閉：<strong id="name_psdClose">psd_close.wav (ホームドア閉)</strong></span>
         <div>
           <button type="button" class="test-btn" onclick="testAudio('psdClose')">試聴</button>
-          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('psdClose', this)"></label>
+          <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('psdClose', this)"></label>
         </div>
       </div>
 
@@ -828,7 +947,7 @@
         <span>乗降促進メロディ：<strong id="name_melody">melody.wav (デフォルト乗降促進)</strong></span>
         <div>
           <button type="button" class="test-btn" onclick="testAudio('melody')">試聴</button>
-          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('melody', this)"></label>
+          <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('melody', this)"></label>
         </div>
       </div>
 
@@ -836,7 +955,7 @@
         <span>乗降促進放送：<strong id="name_announce">announce.wav (乗降促進放送)</strong></span>
         <div>
           <button type="button" class="test-btn" onclick="testAudio('announce')">試聴</button>
-          <label class="file-btn">変更<input type="file" accept="audio/*" hidden onchange="overrideAudio('announce', this)"></label>
+          <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('announce', this)"></label>
         </div>
       </div>
     </div>
@@ -860,12 +979,25 @@
     announce: "announce.wav"
   };
 
+  // 種別プリセット
+  const TRAIN_TYPES = [
+    { name: "各停", cls: "type-local" },
+    { name: "普通", cls: "type-local" },
+    { name: "快速", cls: "type-rapid" },
+    { name: "通勤急行", cls: "type-commuter" },
+    { name: "急行", cls: "type-exp" },
+    { name: "特急", cls: "type-ltd" },
+    { name: "回送", cls: "type-other" }
+  ];
+
   // 状態管理
   let hasPSD = true;
   let leftOpen = false;
   let rightOpen = false;
-  let pendingOp = null; // { side: 'left'|'right', action: 'open'|'close'|'reopen' }
+  let pendingOp = null; // { side: 'left'|'right', action: 'open'|'close' }
   let isMelodyPlaying = false;
+  let doorDelaySec = 0;
+  let announceDelaySec = 0;
 
   // Audioインスタンス管理
   const audioPlayers = {};
@@ -948,20 +1080,65 @@
     }
   }
 
-  // ドア操作ボタン（開・閉・再開閉）クリック時 -> 「設 定」を点滅させる
+  // ドア開閉実行ヘルパー（遅延ラグ対応）
+  function executeDoorAction(side, action, isReopen = false) {
+    const sideName = side === "left" ? "左（333側）" : "右（332側）";
+    const delayMs = Math.max(0, Math.round(doorDelaySec * 1000));
+    const prefix = isReopen ? "再開閉：" : "";
+
+    if (delayMs > 0) {
+      statusText.textContent = `${sideName} ${prefix}${action === "open" ? "開扉" : "閉扉"}待機中（${doorDelaySec}秒ラグ）...`;
+    }
+
+    setTimeout(() => {
+      if (action === "open") {
+        if (side === "left") leftOpen = true;
+        else rightOpen = true;
+        renderLamps();
+        triggerDoorAudio("open");
+        statusText.textContent = isReopen
+          ? `${sideName} 再開閉：開扉中（もう一度「再開閉」で閉扉）`
+          : `${sideName} ドア開扉（${hasPSD ? "ホームドア開＋ドア開" : "ドア開"}）`;
+      } else {
+        if (side === "left") leftOpen = false;
+        else rightOpen = false;
+        renderLamps();
+        triggerDoorAudio("close");
+        statusText.textContent = isReopen
+          ? `${sideName} 再開閉：閉扉完了`
+          : `${sideName} ドア閉扉（${hasPSD ? "ホームドア閉＋ドア閉" : "ドア閉"}）`;
+      }
+    }, delayMs);
+  }
+
+  // ドア操作ボタン（開・閉は「設 定」確定、再開閉は単独で1回目開・2回目閉）
   doorButtons.forEach(btn => {
     btn.addEventListener("click", () => {
       const side = btn.dataset.side;
       const action = btn.dataset.action;
+      const sideName = side === "left" ? "左（333側）" : "右（332側）";
 
+      // 再開閉は「設 定」不要：押すたびに開→閉を切り替え
+      if (action === "reopen") {
+        const isCurrentlyOpen = side === "left" ? leftOpen : rightOpen;
+        if (!isCurrentlyOpen) {
+          btn.classList.add("reopen-active");
+          executeDoorAction(side, "open", true);
+        } else {
+          btn.classList.remove("reopen-active");
+          executeDoorAction(side, "close", true);
+        }
+        return;
+      }
+
+      // 開・閉はこれまで通り「設 定」点滅の2段階確定
       doorButtons.forEach(b => b.classList.remove("selected-op"));
       btn.classList.add("selected-op");
 
       pendingOp = { side, action };
       btnSetting.classList.add("blinking");
 
-      const sideName = side === "left" ? "左（333側）" : "右（332側）";
-      const actName = action === "open" ? "開扉" : action === "close" ? "閉扉" : "再開閉";
+      const actName = action === "open" ? "開扉" : "閉扉";
       pendingHint.textContent = `▶ ${sideName} ${actName} 確定待ち`;
       statusText.textContent = `${sideName}「${actName}」選択中 — 中央の「設 定」を押して実行`;
     });
@@ -970,12 +1147,11 @@
   // 「設 定」ボタンクリック時 -> 予約されたドア操作を実行
   btnSetting.addEventListener("click", () => {
     if (!pendingOp) {
-      statusText.textContent = "先に左右の「開」「閉」「再開閉」ボタンを押してください";
+      statusText.textContent = "先に左右の「開」「閉」ボタンを押してください（再開閉は単独で動作します）";
       return;
     }
 
     const { side, action } = pendingOp;
-    const sideName = side === "left" ? "左（333側）" : "右（332側）";
 
     // 点滅・選択解除
     btnSetting.classList.remove("blinking");
@@ -983,70 +1159,61 @@
     doorButtons.forEach(b => b.classList.remove("selected-op"));
     pendingOp = null;
 
-    if (action === "open") {
-      if (side === "left") leftOpen = true;
-      else rightOpen = true;
-      renderLamps();
-      triggerDoorAudio("open");
-      statusText.textContent = `${sideName} ドア開扉（${hasPSD ? "ホームドア開＋ドア開" : "ドア開"}）`;
-    } else if (action === "close") {
-      if (side === "left") leftOpen = false;
-      else rightOpen = false;
-      renderLamps();
-      triggerDoorAudio("close");
-      statusText.textContent = `${sideName} ドア閉扉（${hasPSD ? "ホームドア閉＋ドア閉" : "ドア閉"}）`;
-    } else if (action === "reopen") {
-      // 再開閉：一度開扉してから3秒後に閉扉
-      if (side === "left") leftOpen = true;
-      else rightOpen = true;
-      renderLamps();
-      triggerDoorAudio("open");
-      statusText.textContent = `${sideName} 再開閉（開扉中...まもなく閉扉します）`;
-
-      setTimeout(() => {
-        if (side === "left") leftOpen = false;
-        else rightOpen = false;
-        renderLamps();
-        triggerDoorAudio("close");
-        statusText.textContent = `${sideName} 再開閉完了（閉扉）`;
-      }, 3200);
-    }
+    executeDoorAction(side, action, false);
   });
 
-  // 「乗降案内」ボタン（1回目：メロディ鳴動 / 2回目：メロディ停止＋乗降促進放送）
+  // 「乗降案内」ボタン（1回目：メロディ鳴動 / 2回目：メロディ停止＋乗降促進放送）※遅延ラグ対応
   btnGuide.addEventListener("click", () => {
+    const delayMs = Math.max(0, Math.round(announceDelaySec * 1000));
     if (!isMelodyPlaying) {
       stopSound("announce");
       isMelodyPlaying = true;
       btnGuide.classList.add("active-melody");
-      playSound("melody");
-      statusText.textContent = "乗降案内：発車メロディ鳴動中（もう一度押すと放送に切り替わります）";
+      if (delayMs > 0) {
+        statusText.textContent = `乗降案内：メロディ開始待機中（${announceDelaySec}秒ラグ）...`;
+      }
+      setTimeout(() => {
+        if (!isMelodyPlaying) return;
+        playSound("melody");
+        statusText.textContent = "乗降案内：発車メロディ鳴動中（もう一度押すと放送に切り替わります）";
+      }, delayMs);
     } else {
       isMelodyPlaying = false;
       stopSound("melody");
       btnGuide.classList.remove("active-melody");
       btnGuide.classList.add("active-voice");
-      playSound("announce");
-      statusText.textContent = "乗降促進放送再生中：「扉が閉まります。駆け込み乗車はおやめください。」";
-      audioPlayers.announce.onended = () => {
-        btnGuide.classList.remove("active-voice");
-      };
+      if (delayMs > 0) {
+        statusText.textContent = `乗降促進放送：再生待機中（${announceDelaySec}秒ラグ）...`;
+      }
+      setTimeout(() => {
+        playSound("announce");
+        statusText.textContent = "乗降促進放送再生中：「扉が閉まります。駆け込み乗車はおやめください。」";
+        audioPlayers.announce.onended = () => {
+          btnGuide.classList.remove("active-voice");
+        };
+      }, delayMs);
     }
   });
 
-  // 「乗降促進(短)」ボタン（メロディなしで乗降促進放送のみ再生）
+  // 「乗降促進(短)」ボタン（メロディなしで乗降促進放送のみ再生）※遅延ラグ対応
   btnShort.addEventListener("click", () => {
+    const delayMs = Math.max(0, Math.round(announceDelaySec * 1000));
     if (isMelodyPlaying) {
       isMelodyPlaying = false;
       stopSound("melody");
       btnGuide.classList.remove("active-melody");
     }
     btnShort.classList.add("active-voice");
-    playSound("announce");
-    statusText.textContent = "乗降促進（短）：「扉が閉まります。駆け込み乗車はおやめください。」";
-    audioPlayers.announce.onended = () => {
-      btnShort.classList.remove("active-voice");
-    };
+    if (delayMs > 0) {
+      statusText.textContent = `乗降促進（短）：再生待機中（${announceDelaySec}秒ラグ）...`;
+    }
+    setTimeout(() => {
+      playSound("announce");
+      statusText.textContent = "乗降促進（短）：「扉が閉まります。駆け込み乗車はおやめください。」";
+      audioPlayers.announce.onended = () => {
+        btnShort.classList.remove("active-voice");
+      };
+    }, delayMs);
   });
 
   // ホームドア有無の切替同期
@@ -1101,6 +1268,45 @@
     audioPlayers[key].src = url;
     document.getElementById("name_" + key).textContent = file.name;
   };
+
+  // 種別設定
+  const typeDisplay = document.getElementById("typeDisplay");
+  const typeGrid = document.getElementById("typeGrid");
+  const customTypeInput = document.getElementById("customTypeInput");
+
+  function setTrainType(name) {
+    const val = (name || "").trim() || "各停";
+    typeDisplay.textContent = val;
+    customTypeInput.value = val;
+    const preset = TRAIN_TYPES.find(t => t.name === val);
+    typeDisplay.className = "train-type-badge " + (preset ? preset.cls : "type-other");
+    document.querySelectorAll(".type-btn").forEach(b => {
+      b.classList.toggle("selected", b.textContent === val);
+    });
+  }
+
+  TRAIN_TYPES.forEach(t => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "type-btn" + (t.name === "各停" ? " selected" : "");
+    btn.textContent = t.name;
+    btn.addEventListener("click", () => setTrainType(t.name));
+    typeGrid.appendChild(btn);
+  });
+
+  customTypeInput.addEventListener("input", e => {
+    setTrainType(e.target.value);
+  });
+
+  // 遅延（ラグ）設定
+  document.getElementById("delayDoorInput").addEventListener("input", e => {
+    const v = parseFloat(e.target.value);
+    doorDelaySec = isNaN(v) || v < 0 ? 0 : Math.min(v, 10);
+  });
+  document.getElementById("delayAnnounceInput").addEventListener("input", e => {
+    const v = parseFloat(e.target.value);
+    announceDelaySec = isNaN(v) || v < 0 ? 0 : Math.min(v, 10);
+  });
 
   // ワンマン設定モーダル開閉
   const onemanModal = document.getElementById("onemanModal");
