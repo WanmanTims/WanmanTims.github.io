@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ワンマンTIMS ドア情報・放送制御 (v3)</title>
+<title>ワンマンTIMS ドア情報・放送制御 (v4)</title>
 <style>
   :root {
     --bg-black: #03060a;
@@ -724,7 +724,7 @@
       <div class="title-row">
         <span class="screen-title">ドア情報</span>
         <button type="button" id="psdQuickBtn" class="psd-badge">ホームドア: 有</button>
-        <button type="button" id="btnVersionInfo" class="ver-badge">v3.0 更新情報</button>
+        <button type="button" id="btnVersionInfo" class="ver-badge">v4.0 更新情報</button>
       </div>
       <div id="statusText" class="status-banner">待機中 — 開/閉は選択後「設 定」で確定（再押下で取消）。再開閉は単独で即時切替</div>
     </div>
@@ -832,12 +832,22 @@
 <div id="versionModal" class="modal-backdrop open">
   <div class="modal-card" style="max-width:600px;">
     <div class="modal-header">
-      <span class="modal-title">ワンマンTIMS バージョン・更新内容（v3.0）</span>
+      <span class="modal-title">ワンマンTIMS バージョン・更新内容（v4.0）</span>
       <button type="button" id="closeVersionBtn" class="close-modal-btn">閉じる</button>
     </div>
 
     <div class="setting-section">
-      <div class="section-label">v3.0（最新アップデート）</div>
+      <div class="section-label">v4.0（最新アップデート）</div>
+      <ul class="changelog-list">
+        <li>乗降促進メロディを4種類に拡張（Gota del vient / Watercrown / IKST017 / AyaseD）</li>
+        <li>ホームドア「有」の閉扉順を修正（車両ドア先閉 → 約0.35秒後にホームドア閉）</li>
+        <li>「再開閉」はホームドアを開かず車両ドアのみ開閉するよう修正</li>
+        <li>開扉中・連動中の割り込み（閉扉／再開閉など）時に先行ドア音源を停止し、対象音源のみ再生</li>
+      </ul>
+    </div>
+
+    <div class="setting-section">
+      <div class="section-label">v3.0</div>
       <ul class="changelog-list">
         <li>起動時にバージョンと更新内容を表示するウィンドウを追加</li>
         <li>ドア状態表示エリアに自動音声（任意アナウンス）の再生・停止機能を追加</li>
@@ -940,11 +950,17 @@
           <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('psdClose', this)"></label>
         </div>
       </div>
-      <div class="audio-file-row">
-        <span>乗降促進メロディ：<strong id="name_melody">melody.wav (デフォルト乗降促進)</strong></span>
-        <div>
-          <button type="button" class="test-btn" onclick="testAudio('melody')">試聴</button>
-          <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('melody', this)"></label>
+      <div class="audio-file-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <span>乗降促進メロディ選択：</span>
+          <div id="melodyPresetGroup" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <span>選択中ファイル：<strong id="name_melody">Gota del vient.wav</strong></span>
+          <div>
+            <button type="button" class="test-btn" onclick="testAudio('melody')">試聴</button>
+            <label class="file-btn">変更<input type="file" accept=".mp3,.wav,.ogg,.mp4,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,video/mp4" hidden onchange="overrideAudio('melody', this)"></label>
+          </div>
         </div>
       </div>
       <div class="audio-file-row">
@@ -974,12 +990,19 @@
     { name: "回送", cls: "type-other" }
   ];
 
+  const MELODY_PRESETS = [
+    { id: "gota", label: "Gota del vient", file: "Gota del vient.wav" },
+    { id: "watercrown", label: "Watercrown", file: "Watercrown.wav" },
+    { id: "ikst017", label: "IKST017", file: "IKST017.wav" },
+    { id: "ayased", label: "AyaseD（綾瀬線汎用）", file: "AyaseD.wav" }
+  ];
+
   const AUDIO_SOURCES = {
     doorOpen: "door_open.wav",
     doorClose: "door_close.wav",
     psdOpen: "psd_open.wav",
     psdClose: "psd_close.wav",
-    melody: "melody.wav",
+    melody: MELODY_PRESETS[0].file,
     announce: "announce.wav"
   };
 
@@ -990,6 +1013,9 @@
   let isMelodyPlaying = false;
   let doorDelaySec = 0;
   let announceDelaySec = 0;
+  let activeMelodyId = MELODY_PRESETS[0].id;
+  const customAudioUrls = {};
+  const doorTimers = { left: [], right: [] };
 
   const audioPlayers = {};
   Object.keys(AUDIO_SOURCES).forEach(key => {
@@ -1049,20 +1075,63 @@
     pendingOp = null;
   }
 
-  function triggerDoorSequence(side, action) {
+  function clearDoorTimers(side) {
+    if (doorTimers[side]) {
+      doorTimers[side].forEach(id => clearTimeout(id));
+      doorTimers[side] = [];
+    }
+  }
+
+  function stopDoorChimesExcept(keepKey = null) {
+    ["doorOpen", "doorClose", "psdOpen", "psdClose"].forEach(k => {
+      if (k !== keepKey) stopSound(k);
+    });
+  }
+
+  function triggerDoorSequence(side, action, isReopen = false) {
     const sideName = side === "left" ? "左（333側）" : "右（332側）";
     const isOpen = action === "open";
 
+    // 割り込み時は先行ドアチャイムを停止し、これから鳴らす対象音源のみ再生
+    clearDoorTimers(side);
+    stopDoorChimesExcept();
+
+    if (isReopen) {
+      // 再開閉はホームドアを開かず車両ドアのみ開閉
+      if (side === "left") leftOpen = isOpen;
+      else rightOpen = isOpen;
+      renderLamps();
+      playSound(isOpen ? "doorOpen" : "doorClose");
+      statusText.textContent = `${sideName} 再開閉（ホームドア連動なし・車両ドア${isOpen ? "開" : "閉"}）`;
+      return;
+    }
+
     if (hasPSD) {
-      playSound(isOpen ? "psdOpen" : "psdClose");
-      statusText.textContent = `${sideName} ホームドア${isOpen ? "開" : "閉"}（0.5秒後に車両ドア${isOpen ? "開" : "閉"}）`;
-      setTimeout(() => {
-        if (side === "left") leftOpen = isOpen;
-        else rightOpen = isOpen;
+      if (isOpen) {
+        // 開扉：ホームドア先開 → 0.5秒後に車両ドア開
+        playSound("psdOpen");
+        statusText.textContent = `${sideName} ホームドア開（0.5秒後に車両ドア開）`;
+        const t = setTimeout(() => {
+          if (side === "left") leftOpen = true;
+          else rightOpen = true;
+          renderLamps();
+          playSound("doorOpen");
+          statusText.textContent = `${sideName} 車両ドア開扉完了`;
+        }, 500);
+        doorTimers[side].push(t);
+      } else {
+        // 閉扉：車両ドア先閉 → 0.35秒後にホームドア閉
+        if (side === "left") leftOpen = false;
+        else rightOpen = false;
         renderLamps();
-        playSound(isOpen ? "doorOpen" : "doorClose");
-        statusText.textContent = `${sideName} 車両ドア${isOpen ? "開扉" : "閉扉"}完了`;
-      }, 500);
+        playSound("doorClose");
+        statusText.textContent = `${sideName} 車両ドア閉扉（ホームドア閉連動中...）`;
+        const t = setTimeout(() => {
+          playSound("psdClose");
+          statusText.textContent = `${sideName} 車両ドア閉扉 → ホームドア閉完了`;
+        }, 350);
+        doorTimers[side].push(t);
+      }
     } else {
       if (side === "left") leftOpen = isOpen;
       else rightOpen = isOpen;
@@ -1072,16 +1141,20 @@
     }
   }
 
-  function executeDoorAction(side, action, ignoreLag = false) {
+  function executeDoorAction(side, action, ignoreLag = false, isReopen = false) {
     const sideName = side === "left" ? "左（333側）" : "右（332側）";
     const delayMs = ignoreLag ? 0 : Math.max(0, Math.round(doorDelaySec * 1000));
+
+    clearDoorTimers(side);
+    stopDoorChimesExcept();
 
     if (delayMs > 0) {
       statusText.textContent = `${sideName} ${action === "open" ? "開扉" : "閉扉"}待機中（${doorDelaySec}秒ラグ）...`;
     }
-    setTimeout(() => {
-      triggerDoorSequence(side, action);
+    const t = setTimeout(() => {
+      triggerDoorSequence(side, action, isReopen);
     }, delayMs);
+    doorTimers[side].push(t);
   }
 
   doorButtons.forEach(btn => {
@@ -1094,10 +1167,10 @@
         const isCurrentlyOpen = side === "left" ? leftOpen : rightOpen;
         if (!isCurrentlyOpen) {
           btn.classList.add("reopen-active");
-          executeDoorAction(side, "open", true);
+          executeDoorAction(side, "open", true, true);
         } else {
           btn.classList.remove("reopen-active");
-          executeDoorAction(side, "close", true);
+          executeDoorAction(side, "close", true, true);
         }
         return;
       }
@@ -1126,7 +1199,7 @@
     }
     const { side, action } = pendingOp;
     clearPendingSelection();
-    executeDoorAction(side, action, false);
+    executeDoorAction(side, action, false, false);
   });
 
   btnGuide.addEventListener("click", () => {
@@ -1247,11 +1320,36 @@
     announceDelaySec = isNaN(v) || v < 0 ? 0 : Math.min(v, 10);
   });
 
+  function renderMelodyPresets() {
+    const group = document.getElementById("melodyPresetGroup");
+    if (!group) return;
+    group.innerHTML = "";
+    MELODY_PRESETS.forEach(p => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "type-btn" + (activeMelodyId === p.id ? " selected" : "");
+      btn.textContent = p.label;
+      btn.addEventListener("click", () => {
+        activeMelodyId = p.id;
+        stopSound("melody");
+        audioPlayers.melody.src = customAudioUrls.melody || p.file;
+        audioPlayers.melody.load();
+        document.getElementById("name_melody").textContent = customAudioUrls.melody ? "カスタム音声" : p.file;
+        renderMelodyPresets();
+        statusText.textContent = `乗降促進メロディを「${p.label}」に設定しました`;
+      });
+      group.appendChild(btn);
+    });
+  }
+  renderMelodyPresets();
+
   window.testAudio = function(key) { playSound(key); };
   window.overrideAudio = function(key, inputEl) {
     const file = inputEl.files && inputEl.files[0];
     if (!file) return;
-    audioPlayers[key].src = URL.createObjectURL(file);
+    const url = URL.createObjectURL(file);
+    if (key === "melody") customAudioUrls.melody = url;
+    audioPlayers[key].src = url;
     document.getElementById("name_" + key).textContent = file.name;
   };
 
